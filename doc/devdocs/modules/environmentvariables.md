@@ -71,6 +71,17 @@ EnvironmentVariableUILib            # Abstracted UI methods and implementations
 - This direct registry access approach is used because the Environment API automatically expands variables and has a timeout for notifications
 - When a profile variable has the same name as an existing User variable, a backup is created with the naming pattern: `VARIABLE_NAME_PowerToys_PROFILE_NAME`
 
+## Package identity
+
+- On Windows 11, `WinUI3Apps\PowerToys.EnvironmentVariables.exe` runs with its own sparse package `Microsoft.PowerToys.EnvironmentVariables`, app ID `PowerToys.EnvironmentVariablesUI`. Recipe: [sparse-identity.md](sparse-identity.md) (Option B).
+- The runner registers the package while the module is enabled and removes it when the module is disabled or GPO turns it off. The installer only ships `SparsePackages\EnvironmentVariables.msix`.
+- The **PowerToys Environment Variables** Start entry exists only while the package is registered. Logos resolve to `WinUI3Apps\Assets\EnvironmentVariables\` and are rendered from `EnvironmentVariables.ico`; Start and the taskbar use them while the identity is active.
+- Turning the module off removes the package, so Windows drops a taskbar pin. A Start pin comes back when the module is turned on again.
+- Runner launches are unchanged: the runner starts the exe directly, with `runas` when **Launch as administrator** is on. Elevated instances keep the identity.
+- Start launches go through `ModuleDirectLaunch.TryHandOff` in `Program.cs`: with **Launch as administrator** on, one UAC prompt, then the app runs elevated; if UAC is declined, System variables are read-only. If the module is off, Settings opens at the Environment Variables page instead.
+- Embedded manifests: `EnvironmentVariables.dev.manifest` for local builds, `EnvironmentVariables.prod.manifest` when `CIBuild` is `true`.
+- Variable writes still land in the real `HKCU\Environment` and `HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Environment`.
+
 ## Hosting the UI library
 
 `EnvironmentVariablesUILib` (`PowerToys.EnvironmentVariablesUILib`) can be hosted by any WinUI 3 app. Construct `MainViewModel` and pass it to `EnvironmentVariablesMainPage`.
